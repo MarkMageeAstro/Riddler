@@ -66,10 +66,10 @@ def load_neural_network(root_dir, model_type, device):
 def load_scalers(root_dir, model_type):
     """Load the scalers that were used to standardise the training data and labels."""
     with open(config.get_scaler_path(root_dir, model_type, "properties"), 'rb') as label_fit_file:
-    physical_properties_scaler = load(label_fit_file)
+        physical_properties_scaler = load(label_fit_file)
 
     with open(config.get_scaler_path(root_dir, model_type, "spectra"), 'rb') as data_fit_file:
-    physical_flux_scaler = load(data_fit_file)
+        physical_flux_scaler = load(data_fit_file)
     
     return physical_properties_scaler, physical_flux_scaler
     
