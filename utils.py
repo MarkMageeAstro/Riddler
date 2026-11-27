@@ -7,20 +7,36 @@ from pathlib import Path
 
 from pickle import load
 
-import ultranest
-import ultranest.stepsampler
 
 import numpy as np
 import pandas as pd
 import scipy
 from astropy import units as u
 from astropy import constants as csts
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mtick
 
 from extinction import ccm89, fitzpatrick99, apply
 
 from _.mpi import rank
+
+def extract_number(filename):
+    """
+    Function to make sure files are sorted numerically
+    """
+    match = re.search(r'param(\d+)', filename)
+    if match:
+        return int(match.group(1))
+    return 0  # return 0 if no match
+
+
+
+def extract_run_number(path):
+    """
+    Function to make sure UltraNest run folders are sorted numerically (e.g. run1, run2, run3, ...)
+    """
+    match = re.search(r'run(\d+)', path)
+    return int(match.group(1)) if match else -1
+
+
 
 def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_flag, prediction_handler):
     """
@@ -39,6 +55,9 @@ def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_fl
     restart_flag : bool
         A flag to indicate whether to restart the fitting procedure from a previous run. If True, the fitting will be restarted from the last saved state. If False, the fitting will start from scratch.
     """
+    import ultranest
+    import ultranest.stepsampler
+
 
     ## Set the output path where the results will be saved
     output_path = root_dir + "Outputs/" + sn_name + "/" + "FittedType_" + model_type + "/" + nn_filename
@@ -108,6 +127,9 @@ def plot_spectrum(root_dir, sn_name, data_handler, model_type, nn_filename, inpu
         The set of input parameters to use for generating the predicted spectrum.
 
     """
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker as mtick
+
 
     ## Set path where results are stored
     ## Will run on the most recent fit
@@ -281,15 +303,6 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
     results.to_csv(output_path + "/chains/equal_weighted_post_processed.txt")
 
 
-def extract_number(filename):
-    """
-    Function to make sure files are sorted numerically
-    """
-    match = re.search(r'param(\d+)', filename)
-    if match:
-        return int(match.group(1))
-    return 0  # return 0 if no match
-
 
 def get_interpolators(root_dir, model_type):
     """
@@ -343,8 +356,3 @@ def get_interpolators(root_dir, model_type):
 
     return interpolator_list
 
-
-
-def extract_run_number(path):
-    match = re.search(r'run(\d+)', path)
-    return int(match.group(1)) if match else -1
