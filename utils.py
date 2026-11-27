@@ -18,11 +18,7 @@ import matplotlib.ticker as mtick
 
 from extinction import ccm89, fitzpatrick99, apply
 
-try:
-    from mpi4py import MPI
-    rank = MPI.COMM_WORLD.Get_rank()
-except ImportError:
-    rank = 0
+from _.mpi import rank
 
 def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_flag, prediction_handler):
     """

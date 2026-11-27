@@ -9,11 +9,7 @@ from extinction import ccm89, fitzpatrick99, remove
 import spectres
 
 
-try:
-    from mpi4py import MPI
-    rank = MPI.COMM_WORLD.Get_rank()
-except ImportError:
-    rank = 0
+from ._mpi import rank
 
 class ObservedData:
     """

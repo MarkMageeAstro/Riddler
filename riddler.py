@@ -19,15 +19,7 @@ from nn_models import NeuralNetwork
 from data import ObservedData
 from predict_spectra import SpectralPredictions
 
-try:
-    from mpi4py import MPI
-    comm = MPI.COMM_WORLD
-    rank = comm.Get_rank()
-    size = comm.Get_size()
-except ImportError:
-    comm = None
-    rank = 0
-    size = 1
+from ._mpi import comm, rank, size
     
 
 root_dir = './'
