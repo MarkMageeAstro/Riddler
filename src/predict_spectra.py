@@ -1,5 +1,3 @@
-import torch
-
 import scipy
 import numpy as np
 from astropy import units as u
@@ -562,6 +560,7 @@ class SpectralPredictions:
         This function will take the input parameters, format them, predict the spectra, process the predictions, and return the flux and flux uncertainty for each wavelength bin.
         Spectra are also scaled to some distance and host galaxy extinction is applied.
         """
+        import torch
 
         ## A number of parameters describing the ejecta structure are constant for all spectra
         common_parameters = np.array([
@@ -637,7 +636,8 @@ class SpectralPredictions:
         This function is used by UltraNest during fitting and so will take multiple sets of input parameters and return the predicted spectra.
         This function will take the input parameters, format them, predict the spectra, process the predictions, and return the flux and flux uncertainty for each wavelength bin.
         Spectra are also scaled to some distance and host galaxy extinction is applied.
-        """    
+        """
+        import torch
 
         ## input_parameters is vectorized, so it contains parameters for N sets of M spectra
         ## Format the input_parameters to be the correct shape for the neural network
