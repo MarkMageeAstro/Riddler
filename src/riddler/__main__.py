@@ -1,5 +1,5 @@
 import sys
 
-from .cli import main
+from .run_riddler import main
 
 sys.exit(main())
