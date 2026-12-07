@@ -7,24 +7,24 @@ name = "riddler-sn"
 dynamic = ["version"]
 description = "Automatic and quantitative fitting of type Ia supernovae spectral time series with neural network emulators"
 readme = "README.md"
-requires=python = ">=3.10,<3.13"
+requires-python = ">=3.10,<3.13"
 dependencies = [
-	"astropy",
-	"extinction",
-	"matplotlib",
-	"numpy",
-	"pandas",
-	"torch>=2.6",
-	"scipy==1.13.1",
-	"spectres",
-	"ultranest",
-	"six",
-	"h5py",
-	"scikit-learn"
+  "astropy",
+  "extinction",
+  "matplotlib",
+  "numpy",
+  "pandas",
+  "torch>=2.6",
+  "scipy==1.13.1",
+  "spectres",
+  "ultranest",
+  "six",
+  "h5py",
+  "scikit-learn"
 ]
 
 [project.optional-dependencies]
-mpi = ["mpi4py"]
+mpi = ["openmpi", "mpi4py"]
 
 [project.scripts]
 riddler = "riddler.run_riddler:main"
