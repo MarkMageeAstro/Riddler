@@ -1,3 +1,11 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import re
+import os
+import glob
+
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +60,7 @@ def get_nn_filename():
 
 
 ## Create a class to hold configuration properties for the different explosion scenarios
+@dataclass(frozen=True)
 class ModelConfig:
 
     ## The short name of the explosion scenario given at the command line, e.g. DEF, DDT, etc.
@@ -129,6 +138,25 @@ def get_scaler_path(root_dir, model_type, kind):
 def get_output_path(root_dir, sn_name, model_type):
     """Return the folder to which UltraNest will output the results."""
     return Path(root_dir) / "outputs" / sn_name / ("FittedType_" + get_model_config(model_type).name) / get_nn_filename()
+
+
+
+def extract_run_number(path):
+    """
+    Function to make sure UltraNest run folders are sorted numerically (e.g. run1, run2, run3, ...)
+    """
+    match = re.search(r'run(\d+)', path)
+    return int(match.group(1)) if match else -1
+
+
+
+def get_latest_run_path(root_dir, sn_name, model_type):
+    """
+    Return the latest run folder from UltraNest
+    """
+    op = get_output_path(root_dir, sn_name, model_type)
+    subfolders = sorted(glob.glob(str(op) + "/run*"), key=extract_run_number)
+    return subfolders[-1]
 
 
 
