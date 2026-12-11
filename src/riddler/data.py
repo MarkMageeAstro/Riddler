@@ -33,7 +33,7 @@ class ObservedData:
 
         self.root_dir = Path(root_dir)
         self.sn_name = sn_name
-        self.object_dir = self.root_dir / "Inputs" / "Objects" / sn_name
+        self.object_dir = self.root_dir / "inputs" / "Objects" / sn_name
         self.wavelengths = wavelengths
 
         self.read_observed_properties()

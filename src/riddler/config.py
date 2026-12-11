@@ -75,11 +75,11 @@ class ModelConfig:
     training_subdir: str
 
 MODEL_CONFIGS = {
-    "DEF": ModelConfig("DEF", "deflagration", "Inputs/TrainingData/Deflagrations/Fink_2014"),
-    "DDT": ModelConfig("DDT", "delayed_detonation", "Inputs/TrainingData/DelayedDetonations/Seitenzahl_2013"),
-    "DOD": ModelConfig("DOD", "double_detonation", "Inputs/TrainingData/DoubleDetonations/Gronow_2021"),
-    "GCD": ModelConfig("GCD", "gravitationally_confined_detonation", "Inputs/TrainingData/GravitationallyConfinedDetonations/Lach_2021"),
-    "VM": ModelConfig("VM", "mergers", "Inputs/TrainingData/Mergers")
+    "DEF": ModelConfig("DEF", "deflagration", "inputs/TrainingData/Deflagrations/Fink_2014"),
+    "DDT": ModelConfig("DDT", "delayed_detonation", "inputs/TrainingData/DelayedDetonations/Seitenzahl_2013"),
+    "DOD": ModelConfig("DOD", "double_detonation", "inputs/TrainingData/DoubleDetonations/Gronow_2021"),
+    "GCD": ModelConfig("GCD", "gravitationally_confined_detonation", "inputs/TrainingData/GravitationallyConfinedDetonations/Lach_2021"),
+    "VM": ModelConfig("VM", "mergers", "inputs/TrainingData/Mergers")
 }
 
 
