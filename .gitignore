@@ -1,3 +1,7 @@
 .DS_Store
 slurm*
 __pycache__
+build
+riddler_sn.egg-info/
+outputs
+*sh

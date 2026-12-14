@@ -1,5 +1,3 @@
-import torch
-
 import scipy
 import numpy as np
 from astropy import units as u
@@ -125,7 +123,7 @@ class SpectralPredictions:
         
         ## The remaining parameters are all related to the type of explosion
         ## The input parameters themselves are the same for all types of explosion scenarios, but were generated in different ways therefore different methods are required
-        if self.model_type == 'deflagration':
+        if self.model_type == 'DEF':
             ## ***************************
             ## Ejecta structure parameters
             ## ***************************
@@ -209,7 +207,7 @@ class SpectralPredictions:
                 min_allowed_velocity_at_peak[min_allowed_velocity_at_peak < interpolator_min_boundary] = interpolator_min_boundary[min_allowed_velocity_at_peak < interpolator_min_boundary]
 
                 params[:,18 + i*2] = cube[:,18 + i*2] * ( max_allowed_velocity_at_peak - min_allowed_velocity_at_peak ) + min_allowed_velocity_at_peak
-        elif self.model_type == 'delayed_detonation':
+        elif self.model_type == 'DDT':
             ## ***************************
             ## Ejecta structure parameters
             ## ***************************
@@ -285,7 +283,7 @@ class SpectralPredictions:
                 min_allowed_velocity_at_peak[min_allowed_velocity_at_peak < 6000.] = 6000.
 
                 params[:,18 + i*2] = cube[:,18 + i*2] * ( max_allowed_velocity_at_peak - min_allowed_velocity_at_peak ) + min_allowed_velocity_at_peak
-        elif self.model_type == 'double_detonation':
+        elif self.model_type == 'DOD':
             ## ***************************
             ## Ejecta structure parameters
             ## ***************************
@@ -379,7 +377,7 @@ class SpectralPredictions:
                 min_allowed_velocity_at_peak[min_allowed_velocity_at_peak < 6000.] = 6000.
 
                 params[:,18 + i*2] = cube[:,18 + i*2] * ( max_allowed_velocity_at_peak - min_allowed_velocity_at_peak ) + min_allowed_velocity_at_peak
-        elif self.model_type == 'gravitationally_confined_detonation':
+        elif self.model_type == 'GCD':
             ## ***************************
             ## Ejecta structure parameters
             ## ***************************
@@ -473,7 +471,7 @@ class SpectralPredictions:
                 min_allowed_velocity_at_peak[min_allowed_velocity_at_peak < 6000.] = 6000.
 
                 params[:,18 + i*2] = cube[:,18 + i*2] * ( max_allowed_velocity_at_peak - min_allowed_velocity_at_peak ) + min_allowed_velocity_at_peak
-        elif self.model_type == 'mergers':
+        elif self.model_type == 'VM':
             ## ***************************
             ## Ejecta structure parameters
             ## ***************************
@@ -562,6 +560,7 @@ class SpectralPredictions:
         This function will take the input parameters, format them, predict the spectra, process the predictions, and return the flux and flux uncertainty for each wavelength bin.
         Spectra are also scaled to some distance and host galaxy extinction is applied.
         """
+        import torch
 
         ## A number of parameters describing the ejecta structure are constant for all spectra
         common_parameters = np.array([
@@ -637,7 +636,9 @@ class SpectralPredictions:
         This function is used by UltraNest during fitting and so will take multiple sets of input parameters and return the predicted spectra.
         This function will take the input parameters, format them, predict the spectra, process the predictions, and return the flux and flux uncertainty for each wavelength bin.
         Spectra are also scaled to some distance and host galaxy extinction is applied.
-        """    
+        """
+        import torch
+
 
         ## input_parameters is vectorized, so it contains parameters for N sets of M spectra
         ## Format the input_parameters to be the correct shape for the neural network
@@ -674,6 +675,7 @@ class SpectralPredictions:
         all_parameters = np.log10(all_parameters, out=np.full_like(all_parameters, -999.0), where=all_parameters > 0)
         all_parameters = self.physical_properties_scaler.transform( all_parameters )
         all_parameters = torch.tensor(all_parameters, dtype=torch.float32, device=self.device)
+
 
         ## Predict the spectra using the neural network
         ## Use torch.inference_mode() to disable gradient calculations for memory efficiency

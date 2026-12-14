@@ -3,26 +3,34 @@ import re
 import os
 import glob
 
+from pathlib import Path
+
 from pickle import load
 
-import ultranest
-import ultranest.stepsampler
 
 import numpy as np
 import pandas as pd
 import scipy
 from astropy import units as u
 from astropy import constants as csts
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mtick
 
 from extinction import ccm89, fitzpatrick99, apply
 
-try:
-    from mpi4py import MPI
-    rank = MPI.COMM_WORLD.Get_rank()
-except ImportError:
-    rank = 0
+from ._mpi import rank
+from . import config
+
+def extract_number(filename):
+    """
+    Function to make sure files are sorted numerically
+    """
+    match = re.search(r'param(\d+)', filename)
+    if match:
+        return int(match.group(1))
+    return 0  # return 0 if no match
+
+
+
+
 
 def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_flag, prediction_handler):
     """
@@ -41,9 +49,12 @@ def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_fl
     restart_flag : bool
         A flag to indicate whether to restart the fitting procedure from a previous run. If True, the fitting will be restarted from the last saved state. If False, the fitting will start from scratch.
     """
+    import ultranest
+    import ultranest.stepsampler
+
 
     ## Set the output path where the results will be saved
-    output_path = root_dir + "Outputs/" + sn_name + "/" + "FittedType_" + model_type + "/" + nn_filename
+    output_path = config.get_output_path(root_dir, sn_name, model_type)
     try:
         os.makedirs(output_path)
     except FileExistsError:
@@ -54,8 +65,7 @@ def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_fl
         if rank == 0:
             print("Resuming fitting procedure from previous run.", flush=True)
         resume_flag = 'resume'
-        subfolders = sorted(glob.glob(output_path + "/run*"), key=extract_run_number)
-        output_path = subfolders[-1]
+        output_path = config.get_latest_run_path(root_dir, sn_name, model_type)
     else:
         if rank == 0:
             print("Starting fitting procedure from scratch.", flush=True)
@@ -70,7 +80,7 @@ def run_ultranest_fitting(root_dir, sn_name, model_type, nn_filename, restart_fl
 
     ## After the initial run, switch to using the step sampler to make it more efficient at sampling the parameter space
     sampler.stepsampler = ultranest.stepsampler.SliceSampler(nsteps=20, generate_direction=ultranest.stepsampler.generate_mixture_random_direction,)
-    sampler.run(show_status=True, min_num_live_points=4000)
+    sampler.run(show_status=True, min_num_live_points=4000,)
 
     ## Print and plot the results
     sampler.print_results()
@@ -110,12 +120,14 @@ def plot_spectrum(root_dir, sn_name, data_handler, model_type, nn_filename, inpu
         The set of input parameters to use for generating the predicted spectrum.
 
     """
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker as mtick
+
 
     ## Set path where results are stored
     ## Will run on the most recent fit
-    output_path = root_dir + "Outputs/" + sn_name + "/" + "FittedType_" + model_type + "/" + nn_filename
-    subfolders = sorted(glob.glob(output_path + "/run*"), key=extract_run_number)
-    output_path = subfolders[-1]
+    output_path = config.get_latest_run_path(root_dir, sn_name, model_type)
+
 
     ## Get the spectra and errrors
     predicted_flux, predicted_flux_std = prediction_handler.predict_spectra(input_parameters)
@@ -153,7 +165,7 @@ def plot_spectrum(root_dir, sn_name, data_handler, model_type, nn_filename, inpu
     ax[-1].set_xlabel("Rest wavelength")
 
     ## Save the plot to the UltraNest plots directory
-    plt.savefig(output_path + '/plots/best_fit_predictions.pdf', bbox_inches='tight')
+    plt.savefig(str(output_path) + '/plots/best_fit_predictions.pdf', bbox_inches='tight')
     plt.cla()
     plt.clf()
     plt.close()
@@ -190,21 +202,10 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
     ## Calculate the luminosity at the phase of the observed spectrum
     ## The lumionsity depends on the model type and underlying models used to construct the training data, so this is calculated separately for each model type
     ## Load up the luminosity interpolator for the relevant model type
-    if model_type == "deflagration":
-        training_path   = root_dir + "Inputs/TrainingData/Deflagrations/Fink_2014/"
-    elif model_type == "delayed_detonation":
-        training_path   = root_dir + "Inputs/TrainingData/DelayedDetonations/Seitenzahl_2013/"
-    elif model_type == "double_detonation":
-        training_path   = root_dir + "Inputs/TrainingData/DoubleDetonations/Gronow_2021/"
-    elif model_type == "gravitationally_confined_detonation":
-        training_path   = root_dir + "Inputs/TrainingData/GravitationallyConfinedDetonations/Lach_2021/"
-    elif model_type == "mergers":
-        training_path   = root_dir + "Inputs/TrainingData/Mergers/"
-
-    luminosity_interpolator = load(open(training_path + "Interpolators/Luminosity_Interpolator.pkl", 'rb'))
+    luminosity_interpolator = load(open(str(config.get_training_path(root_dir, model_type) / "Interpolators/Luminosity_Interpolator.pkl"), 'rb'))
 
     orig_times = np.arange(5, 35, 0.01)
-    if model_type == 'deflagration':
+    if model_type == 'DEF':
         luminosity = np.array([f(np.log10(results['independent'].values)) for f in luminosity_interpolator])
         luminosity = luminosity / np.max(luminosity, axis=0) * np.power(10, results['log_peak_flux'].values)
         orig_rise_time = orig_times[np.argmax(luminosity, axis=0)]
@@ -217,7 +218,7 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
                 luminosity_spec = np.interp(results.loc[row, 'phase_spec' + str(i+1)], scaled_times[row,:], luminosity[:,row])
                 luminosity_spec_list.append(luminosity_spec)
             luminosity_list.append(np.log10(luminosity_spec_list / csts.L_sun.to('erg/s').value))
-    elif model_type == 'delayed_detonation':
+    elif model_type == 'DDT':
         luminosity = np.array([f(np.log10(results['independent'].values)) for f in luminosity_interpolator])
         luminosity = luminosity / np.max(luminosity, axis=0) * np.power(10, results['log_peak_flux'].values)
         orig_rise_time = orig_times[np.argmax(luminosity, axis=0)]
@@ -230,7 +231,7 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
                 luminosity_spec = np.interp(results.loc[row, 'phase_spec' + str(i+1)], scaled_times[row,:], luminosity[:,row])
                 luminosity_spec_list.append(luminosity_spec)
             luminosity_list.append(np.log10(luminosity_spec_list / csts.L_sun.to('erg/s').value))
-    elif model_type == 'double_detonation':
+    elif model_type == 'DOD':
         luminosity = np.array([f(results['total_ejecta_mass'].values) for f in luminosity_interpolator])
         luminosity = luminosity / np.max(luminosity, axis=0) * np.power(10, results['log_peak_flux'].values)
         orig_rise_time = orig_times[np.argmax(luminosity, axis=0)]
@@ -243,7 +244,7 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
                 luminosity_spec = np.interp(results.loc[row, 'phase_spec' + str(i+1)], scaled_times[row,:], luminosity[:,row])
                 luminosity_spec_list.append(luminosity_spec)
             luminosity_list.append(np.log10(luminosity_spec_list / csts.L_sun.to('erg/s').value))
-    elif model_type == 'gravitationally_confined_detonation':
+    elif model_type == 'GCD':
         luminosity = np.array([f(np.log10(results['independent'].values)) for f in luminosity_interpolator])
         luminosity = luminosity / np.max(luminosity, axis=0) * np.power(10, results['log_peak_flux'].values)
         orig_rise_time = orig_times[np.argmax(luminosity, axis=0)]
@@ -256,7 +257,7 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
                 luminosity_spec = np.interp(results.loc[row, 'phase_spec' + str(i+1)], scaled_times[row,:], luminosity[:,row])
                 luminosity_spec_list.append(luminosity_spec)
             luminosity_list.append(np.log10(luminosity_spec_list / csts.L_sun.to('erg/s').value))
-    elif model_type == 'mergers':
+    elif model_type == 'VM':
         luminosity = np.array([f(results['total_ejecta_mass'].values) for f in luminosity_interpolator])
         luminosity = luminosity / np.max(luminosity, axis=0) * np.power(10, results['log_peak_flux'].values)
         orig_rise_time = orig_times[np.argmax(luminosity, axis=0)]
@@ -277,20 +278,9 @@ def process_posteriors(root_dir, sn_name, nn_filename, results, data_handler, mo
 
 
     ## Save the processed posteriors to a .csv file in the same directory as the UltraNest results
-    output_path = root_dir + "Outputs/" + sn_name + "/FittedType_" + model_type + "/" + nn_filename
-    subfolders = sorted(glob.glob(output_path + "/run*"), key=extract_run_number)
-    output_path = subfolders[-1]
-    results.to_csv(output_path + "/chains/equal_weighted_post_processed.txt")
+    output_path = config.get_latest_run_path(root_dir, sn_name, model_type)
+    results.to_csv(str(output_path) + "/chains/equal_weighted_post_processed.txt")
 
-
-def extract_number(filename):
-    """
-    Function to make sure files are sorted numerically
-    """
-    match = re.search(r'param(\d+)', filename)
-    if match:
-        return int(match.group(1))
-    return 0  # return 0 if no match
 
 
 def get_interpolators(root_dir, model_type):
@@ -299,18 +289,7 @@ def get_interpolators(root_dir, model_type):
     """
     
     ## Get the list of interpolator files for the relevant model type
-    if model_type == "deflagration":
-        training_path   = root_dir + "Inputs/TrainingData/Deflagrations/Fink_2014/"
-    elif model_type == "delayed_detonation":
-        training_path   = root_dir + "Inputs/TrainingData/DelayedDetonations/Seitenzahl_2013/"
-    elif model_type == "double_detonation":
-        training_path   = root_dir + "Inputs/TrainingData/DoubleDetonations/Gronow_2021/"
-    elif model_type == "gravitationally_confined_detonation":
-        training_path   = root_dir + "Inputs/TrainingData/GravitationallyConfinedDetonations/Lach_2021/"
-    elif model_type == "mergers":
-        training_path   = root_dir + "Inputs/TrainingData/Mergers/"
-
-    parameter_limit_files = sorted(glob.glob(training_path + "Limits/param*"), key=extract_number)
+    parameter_limit_files = sorted(glob.glob(str(config.get_training_path(root_dir, model_type) / "Limits/param*")), key=extract_number)
 
     ## Create a list to hold all of the interpolators
     interpolator_list = []
@@ -345,8 +324,3 @@ def get_interpolators(root_dir, model_type):
 
     return interpolator_list
 
-
-
-def extract_run_number(path):
-    match = re.search(r'run(\d+)', path)
-    return int(match.group(1)) if match else -1

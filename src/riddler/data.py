@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import os
 import glob
 
@@ -9,11 +11,7 @@ from extinction import ccm89, fitzpatrick99, remove
 import spectres
 
 
-try:
-    from mpi4py import MPI
-    rank = MPI.COMM_WORLD.Get_rank()
-except ImportError:
-    rank = 0
+from ._mpi import rank
 
 class ObservedData:
     """
@@ -33,8 +31,9 @@ class ObservedData:
             The wavelength grid of the neural network.
         """
 
-        self.root_dir = root_dir
+        self.root_dir = Path(root_dir)
         self.sn_name = sn_name
+        self.object_dir = self.root_dir / "inputs" / "Objects" / sn_name
         self.wavelengths = wavelengths
 
         self.read_observed_properties()
@@ -51,7 +50,7 @@ class ObservedData:
         """
 
         ## Read in the observed properties from a .csv file
-        properties_path = self.root_dir + "Inputs/Objects/" + self.sn_name + "/" + self.sn_name + "_properties.csv"
+        properties_path = self.object_dir / (self.sn_name + "_properties.csv")
         self.observed_properties = pd.read_csv(properties_path)
         self.observed_properties = self.observed_properties.iloc[0]
 
@@ -64,7 +63,7 @@ class ObservedData:
         """
 
         ## Read in the observed times from a .csv file
-        times_path = self.root_dir + "Inputs/Objects/" + self.sn_name + "/" + self.sn_name + "_times.csv"
+        times_path = self.object_dir / (self.sn_name + "_times.csv")
         df = pd.read_csv(times_path)
         self.observed_spectra_dates = df['Time'].values
 
@@ -76,7 +75,9 @@ class ObservedData:
         """
 
         ## Get a list of the observed spectra
-        data_list = sorted(glob.glob(self.root_dir + "Inputs/Objects/" + self.sn_name + "/*.dat"))
+        data_list = sorted(str(path) for path in self.object_dir.glob("*.dat"))
+        if len(data_list) == 0:
+            raise FileNotFoundError("No .dat spectrum files found in " + str(self.object_dir))
 
         ## Create empty lists to store the fluxes, flux errors, and flux weights for each spectrum
         flux_list = []
@@ -98,11 +99,12 @@ class ObservedData:
             if rank == 0:
                 print("Wavelength range: " + "{:.2f}".format(spectrum_df['rest_wavelength'].min()) + " - " + "{:.2f}".format(spectrum_df['rest_wavelength'].max()), flush=True)
 
-            ## If no flux error is given then automatically set to 2%
+            ## If no flux error is given then raise error
             if 'flux_err' not in spectrum_df.keys():
-                if rank == 0:
-                    print("No flux error column found in spectrum %d. Setting flux errors to 2%% of the flux values.", i+1, flush=True)
-                spectrum_df['flux_err'] = 0.02 * spectrum_df['flux']
+                raise KeyError("Spectrum file " + spectrum + " does not contain a flux error.")
+            if 'weight' not in spectrum_df.keys():
+                raise KeyError("Spectrum file " + spectrum + "does not contain wavelength weighting.")
+
 
             ## If any NaNs are present in the flux, flux error, or weight columns, raise an error
             if np.any(np.isnan(spectrum_df['flux'])) | np.any(np.isnan(spectrum_df['flux_err'])) | np.any(np.isnan(spectrum_df['weight'])):
